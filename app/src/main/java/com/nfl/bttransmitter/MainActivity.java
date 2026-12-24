@@ -131,26 +131,6 @@ public class MainActivity extends Activity {
         routeCard.addView(refresh, refreshParams);
         root.addView(routeCard);
 
-        LinearLayout flowCard = card();
-        flowCard.addView(label("AUDIO ROUTE", 12, CYAN, true));
-        LinearLayout flowRow = new LinearLayout(this);
-        flowRow.setGravity(Gravity.CENTER);
-        flowRow.setOrientation(LinearLayout.HORIZONTAL);
-        TextView usbNode = label("USB\nINPUT", 13, WHITE, true);
-        usbNode.setGravity(Gravity.CENTER);
-        flowRow.addView(usbNode, new LinearLayout.LayoutParams(0, dp(58), 1));
-        TextView arrow = label("  »»»  ", 22, CYAN, true);
-        arrow.setGravity(Gravity.CENTER);
-        flowRow.addView(arrow);
-        TextView btNode = label("BLUETOOTH\nOUTPUT", 13, WHITE, true);
-        btNode.setGravity(Gravity.CENTER);
-        flowRow.addView(btNode, new LinearLayout.LayoutParams(0, dp(58), 1));
-        flowCard.addView(flowRow);
-        TextView routeHint = label("Live mono audio is sent to both stereo channels", 11, MUTED, false);
-        routeHint.setGravity(Gravity.CENTER);
-        flowCard.addView(routeHint);
-        root.addView(flowCard);
-
         LinearLayout gainCard = card();
         TextView gainTitle = label("INPUT GAIN", 12, CYAN, true);
         gainCard.addView(gainTitle);
