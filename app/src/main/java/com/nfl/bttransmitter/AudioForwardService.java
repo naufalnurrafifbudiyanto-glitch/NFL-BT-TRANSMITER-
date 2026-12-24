@@ -61,7 +61,7 @@ public class AudioForwardService extends Service {
 
             recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, rate,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    Math.max(minIn, 4096));
+                    minIn);
             if (recorder.getState() != AudioRecord.STATE_INITIALIZED)
                 throw new IllegalStateException("USB AudioRecord could not initialize. Check USB permission, OTG power, and soundcard compatibility.");
             if (!recorder.setPreferredDevice(usb))
@@ -97,10 +97,10 @@ public class AudioForwardService extends Service {
             sendStatus("transmitting — USB mono to Bluetooth stereo");
             updateNotification("Transmitting USB audio to Bluetooth");
 
-            // 256 mono frames = about 5.3 ms at 48 kHz; smaller blocks reduce
-            // application-side queuing (A2DP still has its own unavoidable delay).
-            short[] mono = new short[256];
-            short[] stereo = new short[512];
+            // 128 mono frames = about 2.7 ms at 48 kHz. This reduces the
+            // app-side processing chunk; A2DP still adds its own device-dependent delay.
+            short[] mono = new short[128];
+            short[] stereo = new short[256];
             int silentReads = 0;
             while (running) {
                 int n = recorder.read(mono, 0, mono.length, AudioRecord.READ_BLOCKING);
