@@ -112,6 +112,8 @@ public class AudioForwardService extends Service {
             short[] mono = new short[128];
             short[] stereo = new short[256];
             int silentReads = 0;
+            short[] analysis = new short[2048];
+            int analysisCount = 0;
             long lastMeterUpdate = 0;
             while (running) {
                 int n = recorder.read(mono, 0, mono.length, AudioRecord.READ_BLOCKING);
@@ -131,11 +133,15 @@ public class AudioForwardService extends Service {
                 }
                 if (hasSignal) silentReads = 0; else silentReads++;
                 long now = android.os.SystemClock.elapsedRealtime();
-                if (now - lastMeterUpdate >= 100) {
-                    int level = Math.min(1000, peak * 1000 / 32768);
-                    Intent meter = new Intent(ACTION_LEVEL).setPackage(getPackageName()).putExtra("level", level);
-                    sendBroadcast(meter);
-                    lastMeterUpdate = now;
+                for (int j = 0; j < n; j++) {
+                    analysis[analysisCount++] = mono[j];
+                    if (analysisCount == analysis.length) {
+                        int[] bands = calculateSpectrum(analysis);
+                        Intent meter = new Intent(ACTION_LEVEL).setPackage(getPackageName()).putExtra("bands", bands);
+                        sendBroadcast(meter);
+                        analysisCount = 0;
+                        lastMeterUpdate = now;
+                    }
                 }
                 int offset = 0, total = n * 2;
                 while (offset < total && running) {
@@ -156,6 +162,26 @@ public class AudioForwardService extends Service {
             stopForeground(true);
             stopSelf();
         }
+    }
+
+    private int[] calculateSpectrum(short[] samples) {
+        final double[] frequencies = {80, 160, 315, 630, 1250, 2500, 5000, 10000};
+        final int n = samples.length;
+        int[] result = new int[frequencies.length];
+        for (int band = 0; band < frequencies.length; band++) {
+            double omega = 2.0 * Math.PI * frequencies[band] / 48000.0;
+            double coeff = 2.0 * Math.cos(omega), q1 = 0, q2 = 0;
+            for (int i = 0; i < n; i++) {
+                double window = 0.5 - 0.5 * Math.cos(2.0 * Math.PI * i / (n - 1));
+                double q0 = samples[i] * window + coeff * q1 - q2;
+                q2 = q1; q1 = q0;
+            }
+            double power = q1*q1 + q2*q2 - coeff*q1*q2;
+            double amplitude = Math.sqrt(Math.max(0, power)) / (n * 32768.0);
+            double db = 20.0 * Math.log10(Math.max(0.00001, amplitude));
+            result[band] = (int)Math.max(0, Math.min(100, (db + 75.0) * 1.33));
+        }
+        return result;
     }
 
     private AudioDeviceInfo findDevice(AudioManager am, int kind, boolean input) {
