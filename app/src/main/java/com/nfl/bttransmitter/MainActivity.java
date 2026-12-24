@@ -8,6 +8,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioDeviceInfo;
@@ -36,7 +39,7 @@ public class MainActivity extends Activity {
     private static final int MUTED = Color.rgb(157, 174, 197);
 
     private TextView usbStatus, btStatus, state, gainValue;
-    private ProgressBar meterLeft, meterRight;
+    private SpectrumView spectrumLeft, spectrumRight;
     private SeekBar gainSeek;
     private int gain = 50;
     private boolean receiverRegistered = false;
@@ -47,9 +50,11 @@ public class MainActivity extends Activity {
                 String message = i.getStringExtra("message");
                 if (message != null) setStatus(message);
             } else if (AudioForwardService.ACTION_LEVEL.equals(i.getAction())) {
-                int level = i.getIntExtra("level", 0);
-                if (meterLeft != null) meterLeft.setProgress(level);
-                if (meterRight != null) meterRight.setProgress(level);
+                int[] bands = i.getIntArrayExtra("bands");
+                if (bands != null) {
+                    if (spectrumLeft != null) spectrumLeft.setBands(bands);
+                    if (spectrumRight != null) spectrumRight.setBands(bands);
+                }
             }
         }
     };
@@ -99,9 +104,9 @@ public class MainActivity extends Activity {
 
         LinearLayout hero = card();
         hero.setGravity(Gravity.CENTER);
-        TextView brand = label("NFL", 38, WHITE, true);
+        TextView brand = label("N   F   L", 42, WHITE, true);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-        brand.setLetterSpacing(0.14f);
+        brand.setLetterSpacing(0.20f);
         brand.setShadowLayer(dp(12), 0, 0, CYAN);
         brand.setGravity(Gravity.CENTER);
         hero.addView(brand);
@@ -169,17 +174,19 @@ public class MainActivity extends Activity {
         root.addView(gainCard);
 
         LinearLayout meterCard = card();
-        meterCard.addView(label("LIVE AUDIO LEVEL", 12, CYAN, true));
-        meterCard.addView(label("LEFT  (L)", 11, MUTED, true));
-        meterLeft = meter();
-        meterCard.addView(meterLeft, params(-1, 10));
-        TextView rightLabel = label("RIGHT  (R)", 11, MUTED, true);
-        rightLabel.setPadding(0, dp(10), 0, 0);
+        meterCard.addView(label("LIVE SPECTRUM ANALYZER", 12, CYAN, true));
+        TextView leftLabel = label("LEFT CHANNEL  (L)", 11, WHITE, true);
+        leftLabel.setPadding(0, dp(12), 0, dp(4));
+        meterCard.addView(leftLabel);
+        spectrumLeft = new SpectrumView(this);
+        meterCard.addView(spectrumLeft, params(-1, 92));
+        TextView rightLabel = label("RIGHT CHANNEL  (R)", 11, WHITE, true);
+        rightLabel.setPadding(0, dp(14), 0, dp(4));
         meterCard.addView(rightLabel);
-        meterRight = meter();
-        meterCard.addView(meterRight, params(-1, 10));
-        TextView meterHint = label("Mono input is mirrored to both output channels", 11, MUTED, false);
-        meterHint.setPadding(0, dp(8), 0, 0);
+        spectrumRight = new SpectrumView(this);
+        meterCard.addView(spectrumRight, params(-1, 92));
+        TextView meterHint = label("8 frequency bands  •  Real-time audio analysis", 11, MUTED, false);
+        meterHint.setPadding(0, dp(10), 0, 0);
         meterCard.addView(meterHint);
         root.addView(meterCard);
 
@@ -277,13 +284,29 @@ public class MainActivity extends Activity {
         });
     }
 
-    private ProgressBar meter() {
-        ProgressBar p = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        p.setMax(1000);
-        p.setProgress(0);
-        p.setProgressTintList(android.content.res.ColorStateList.valueOf(CYAN));
-        p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48, 61, 80)));
-        return p;
+    private class SpectrumView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] values = new int[8];
+        SpectrumView(Context context) { super(context); }
+        void setBands(int[] bands) {
+            for (int i = 0; i < 8; i++) values[i] = Math.max(0, Math.min(100, bands.length > i ? bands[i] : 0));
+            invalidate();
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float gap = dp(7), barWidth = (getWidth() - gap * 7) / 8f;
+            float base = getHeight() - dp(17), maxHeight = getHeight() - dp(24);
+            String[] labels = {"80","160","315","630","1.2k","2.5k","5k","10k"};
+            for (int i = 0; i < 8; i++) {
+                float x = i * (barWidth + gap), h = maxHeight * values[i] / 100f;
+                paint.setShader(new android.graphics.LinearGradient(x, base-h, x, base,
+                    new int[]{CYAN, BLUE, Color.rgb(35,86,180)}, null, android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(new RectF(x, base-h, x+barWidth, base), dp(4), dp(4), paint);
+                paint.setShader(null);
+                paint.setColor(MUTED); paint.setTextSize(dp(8)); paint.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText(labels[i], x + barWidth/2f, getHeight()-dp(2), paint);
+            }
+        }
     }
 
     private LinearLayout card() {
@@ -294,9 +317,9 @@ public class MainActivity extends Activity {
         bg.setColor(PANEL);
         bg.setCornerRadius(dp(18));
         // Subtle electric-blue neon edge around each menu panel.
-        bg.setStroke(dp(1), Color.rgb(35, 132, 220));
+        bg.setStroke(dp(1), Color.rgb(35, 164, 255));
         box.setBackground(bg);
-        box.setElevation(dp(5));
+        box.setElevation(dp(8));
         LinearLayout.LayoutParams p = params(-1, -2);
         p.bottomMargin = dp(14);
         box.setLayoutParams(p);
@@ -321,7 +344,9 @@ public class MainActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(primary ? BLUE : Color.rgb(43, 57, 78));
         bg.setCornerRadius(dp(13));
+        bg.setStroke(dp(1), primary ? CYAN : Color.rgb(48, 133, 205));
         b.setBackground(bg);
+        b.setAllCaps(false);
         return b;
     }
 
