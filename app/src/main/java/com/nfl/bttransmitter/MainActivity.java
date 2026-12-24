@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -224,17 +226,32 @@ public class MainActivity extends Activity {
         tagline.setPadding(0, dp(18), 0, 0);
         splash.addView(tagline);
         frame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
-        setContentView(frame);
+        // Keep the splash visible long enough for its first frame to be drawn.
         logo.setScaleX(0.75f);
         logo.setScaleY(0.75f);
         logo.setAlpha(0f);
-        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(550).start();
         splashSub.setAlpha(0f);
-        splashSub.animate().alpha(1f).setStartDelay(250).setDuration(500).start();
         tagline.setAlpha(0f);
-        tagline.animate().alpha(1f).setStartDelay(450).setDuration(450).start();
-        splash.animate().alpha(0f).setStartDelay(1450).setDuration(400)
-                .withEndAction(() -> frame.removeView(splash)).start();
+        setContentView(frame);
+
+        frame.post(() -> {
+            logo.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setDuration(650).start();
+            splashSub.animate().alpha(1f).setStartDelay(250)
+                    .setDuration(550).start();
+            tagline.animate().alpha(1f).setStartDelay(500)
+                    .setDuration(500).start();
+
+            // Remove the splash after a fixed hold, even if system animations are disabled.
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                splash.animate().alpha(0f).setDuration(450)
+                        .withEndAction(() -> frame.removeView(splash)).start();
+                // Fallback removal if animator callbacks are suppressed by system settings.
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (splash.getParent() == frame) frame.removeView(splash);
+                }, 550);
+            }, 1900);
+        });
     }
 
     private ProgressBar meter() {
