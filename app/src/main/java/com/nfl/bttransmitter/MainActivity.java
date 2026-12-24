@@ -137,8 +137,8 @@ public class MainActivity extends Activity {
                 if (user) {
                     Intent i = new Intent(MainActivity.this, AudioForwardService.class)
                             .setAction(AudioForwardService.ACTION_GAIN).putExtra("gain", p / 100f);
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
-                    else startService(i);
+                    // Gain updates do not start a foreground audio session.
+                    startService(i);
                 }
             }
             public void onStartTrackingTouch(SeekBar s) {}
