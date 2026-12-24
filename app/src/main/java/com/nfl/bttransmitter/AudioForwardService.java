@@ -73,10 +73,19 @@ public class AudioForwardService extends Service {
             AudioFormat fmt = new AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build();
-            player = new AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(fmt)
-                    .setBufferSizeInBytes(Math.max(minOut, 4096))
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build();
+            AudioTrack.Builder trackBuilder = new AudioTrack.Builder()
+                    .setAudioAttributes(attrs)
+                    .setAudioFormat(fmt)
+                    // Use Android's minimum supported output buffer; avoid adding
+                    // an unnecessary 4096-byte floor to the playback queue.
+                    .setBufferSizeInBytes(minOut)
+                    .setTransferMode(AudioTrack.MODE_STREAM);
+            // This API exists from Android 8.0 (API 26). It is a request to
+            // Android; Bluetooth A2DP may still impose its own unavoidable delay.
+            if (Build.VERSION.SDK_INT >= 26) {
+                trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
+            }
+            player = trackBuilder.build();
             if (player.getState() != AudioTrack.STATE_INITIALIZED)
                 throw new IllegalStateException("Bluetooth audio output could not initialize.");
             if (!player.setPreferredDevice(bt))
