@@ -61,7 +61,7 @@ public class AudioForwardService extends Service {
 
             recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, rate,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                    Math.max(minIn * 3, 8192));
+                    Math.max(minIn, 4096));
             if (recorder.getState() != AudioRecord.STATE_INITIALIZED)
                 throw new IllegalStateException("USB AudioRecord could not initialize. Check USB permission, OTG power, and soundcard compatibility.");
             if (!recorder.setPreferredDevice(usb))
@@ -74,8 +74,13 @@ public class AudioForwardService extends Service {
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build();
             player = new AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(fmt)
-                    .setBufferSizeInBytes(Math.max(minOut * 3, 16384))
-                    .setTransferMode(AudioTrack.MODE_STREAM).build();
+                    .setBufferSizeInBytes(Math.max(minOut, 4096))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build();
+            if (Build.VERSION.SDK_INT >= 26) {
+                // Ask Android for the low-latency path where the selected route supports it.
+                player.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
+            }
             if (player.getState() != AudioTrack.STATE_INITIALIZED)
                 throw new IllegalStateException("Bluetooth audio output could not initialize.");
             if (!player.setPreferredDevice(bt))
@@ -87,8 +92,10 @@ public class AudioForwardService extends Service {
             sendStatus("transmitting — USB mono to Bluetooth stereo");
             updateNotification("Transmitting USB audio to Bluetooth");
 
-            short[] mono = new short[1024];
-            short[] stereo = new short[2048];
+            // 256 mono frames = about 5.3 ms at 48 kHz; smaller blocks reduce
+            // application-side queuing (A2DP still has its own unavoidable delay).
+            short[] mono = new short[256];
+            short[] stereo = new short[512];
             int silentReads = 0;
             while (running) {
                 int n = recorder.read(mono, 0, mono.length, AudioRecord.READ_BLOCKING);
