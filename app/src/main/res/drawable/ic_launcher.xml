@@ -8,11 +8,11 @@
     <path android:fillColor="#102B4D" android:strokeColor="#168BFF" android:strokeWidth="3"
         android:pathData="M20,5h68a15,15 0,0 1,15 15v68a15,15 0,0 1,-15 15h-68a15,15 0,0 1,-15 -15v-68a15,15 0,0 1,15 -15z"/>
     <path android:fillColor="#FFFFFF"
-        android:pathData="M10,22h9l17,25v-25h9v46h-9l-17,-25v25h-9z"/>
+        android:pathData="M8,22h8l16,24v-24h8v46h-8l-16,-24v24h-8z"/>
     <path android:fillColor="#FFFFFF"
-        android:pathData="M42,22h25v9h-16v9h14v9h-14v19h-9z"/>
+        android:pathData="M40,22h23v8h-15v9h13v8h-13v21h-8z"/>
     <path android:fillColor="#FFFFFF"
-        android:pathData="M72,22h10v37h15v9h-25z"/>
+        android:pathData="M70,22h9v38h17v9h-26z"/>
     <path android:fillColor="#00D9FF"
         android:pathData="M22,80h6v15h-6zM32,75h6v20h-6zM42,83h6v12h-6zM52,72h6v23h-6zM62,78h6v17h-6zM72,84h6v11h-6zM82,80h6v15h-6z"/>
 </vector>
