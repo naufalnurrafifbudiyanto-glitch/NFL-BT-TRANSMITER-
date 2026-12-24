@@ -77,10 +77,6 @@ public class AudioForwardService extends Service {
                     .setBufferSizeInBytes(Math.max(minOut, 4096))
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build();
-            if (Build.VERSION.SDK_INT >= 26) {
-                // Ask Android for the low-latency path where the selected route supports it.
-                player.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
-            }
             if (player.getState() != AudioTrack.STATE_INITIALIZED)
                 throw new IllegalStateException("Bluetooth audio output could not initialize.");
             if (!player.setPreferredDevice(bt))
