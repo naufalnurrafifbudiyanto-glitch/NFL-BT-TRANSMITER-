@@ -88,6 +88,15 @@ public class AudioForwardService extends Service {
             player = trackBuilder.build();
             if (player.getState() != AudioTrack.STATE_INITIALIZED)
                 throw new IllegalStateException("Bluetooth audio output could not initialize.");
+
+            // Limit the app-side playback queue to about 10.7 ms at 48 kHz,
+            // but never request more frames than this device's track capacity.
+            // Bluetooth A2DP may still maintain additional internal buffering.
+            int trackCapacity = player.getBufferCapacityInFrames();
+            if (trackCapacity > 0) {
+                player.setBufferSizeInFrames(Math.min(trackCapacity, 512));
+            }
+
             if (!player.setPreferredDevice(bt))
                 throw new IllegalStateException("Android refused to select the Bluetooth A2DP speaker.");
 
