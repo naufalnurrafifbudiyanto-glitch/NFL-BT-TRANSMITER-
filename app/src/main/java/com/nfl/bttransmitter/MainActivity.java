@@ -214,29 +214,46 @@ public class MainActivity extends Activity {
         splash.setOrientation(LinearLayout.VERTICAL);
         splash.setGravity(Gravity.CENTER);
         splash.setBackgroundColor(BG);
-        TextView logo = label("NFL", 42, WHITE, true);
+        TextView logo = label("NFL", 76, WHITE, true);
+        logo.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        logo.setLetterSpacing(0.12f);
         logo.setGravity(Gravity.CENTER);
+        logo.setShadowLayer(dp(22), 0, 0, CYAN);
         splash.addView(logo);
-        TextView splashSub = label("BT TRANSMITTER", 15, CYAN, true);
+
+        View logoAccent = new View(this);
+        GradientDrawable accentBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.TRANSPARENT, CYAN, BLUE, Color.TRANSPARENT});
+        accentBg.setCornerRadius(dp(3));
+        logoAccent.setBackground(accentBg);
+        LinearLayout.LayoutParams accentParams = params(126, 3);
+        accentParams.topMargin = dp(3);
+        accentParams.bottomMargin = dp(14);
+        splash.addView(logoAccent, accentParams);
+
+        TextView splashSub = label("BT TRANSMITTER", 16, CYAN, true);
+        splashSub.setLetterSpacing(0.16f);
         splashSub.setGravity(Gravity.CENTER);
-        splashSub.setPadding(0, dp(8), 0, 0);
         splash.addView(splashSub);
-        TextView tagline = label("WIRELESS AUDIO LINK", 10, MUTED, true);
+        TextView tagline = label("WIRELESS AUDIO  •  LIVE TRANSMISSION", 10, MUTED, true);
+        tagline.setLetterSpacing(0.10f);
         tagline.setGravity(Gravity.CENTER);
         tagline.setPadding(0, dp(18), 0, 0);
         splash.addView(tagline);
         frame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         // Keep the splash visible long enough for its first frame to be drawn.
-        logo.setScaleX(0.75f);
-        logo.setScaleY(0.75f);
+        logo.setScaleX(0.62f);
+        logo.setScaleY(0.62f);
         logo.setAlpha(0f);
         splashSub.setAlpha(0f);
         tagline.setAlpha(0f);
         setContentView(frame);
 
         frame.post(() -> {
-            logo.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(650).start();
+            logo.animate().alpha(1f).scaleX(1.08f).scaleY(1.08f)
+                    .setDuration(600).withEndAction(() ->
+                            logo.animate().scaleX(1f).scaleY(1f).setDuration(180).start()).start();
             splashSub.animate().alpha(1f).setStartDelay(250)
                     .setDuration(550).start();
             tagline.animate().alpha(1f).setStartDelay(500)
