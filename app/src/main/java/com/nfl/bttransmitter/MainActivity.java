@@ -17,6 +17,8 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -32,6 +34,7 @@ public class MainActivity extends Activity {
     private static final int MUTED = Color.rgb(157, 174, 197);
 
     private TextView usbStatus, btStatus, state, gainValue;
+    private ProgressBar meterLeft, meterRight;
     private SeekBar gainSeek;
     private int gain = 50;
     private boolean receiverRegistered = false;
@@ -41,6 +44,10 @@ public class MainActivity extends Activity {
             if (AudioForwardService.ACTION_STATUS.equals(i.getAction())) {
                 String message = i.getStringExtra("message");
                 if (message != null) setStatus(message);
+            } else if (AudioForwardService.ACTION_LEVEL.equals(i.getAction())) {
+                int level = i.getIntExtra("level", 0);
+                if (meterLeft != null) meterLeft.setProgress(level);
+                if (meterRight != null) meterRight.setProgress(level);
             }
         }
     };
@@ -56,7 +63,9 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         if (!receiverRegistered) {
-            IntentFilter f = new IntentFilter(AudioForwardService.ACTION_STATUS);
+            IntentFilter f = new IntentFilter();
+            f.addAction(AudioForwardService.ACTION_STATUS);
+            f.addAction(AudioForwardService.ACTION_LEVEL);
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, f, Context.RECEIVER_NOT_EXPORTED);
             else registerReceiver(statusReceiver, f);
             receiverRegistered = true;
@@ -151,6 +160,21 @@ public class MainActivity extends Activity {
         gainCard.addView(gainHint);
         root.addView(gainCard, params(-1, -2));
 
+        LinearLayout meterCard = card();
+        meterCard.addView(label("LIVE AUDIO LEVEL", 12, CYAN, true));
+        meterCard.addView(label("LEFT  (L)", 11, MUTED, true));
+        meterLeft = meter();
+        meterCard.addView(meterLeft, params(-1, 10));
+        TextView rightLabel = label("RIGHT  (R)", 11, MUTED, true);
+        rightLabel.setPadding(0, dp(10), 0, 0);
+        meterCard.addView(rightLabel);
+        meterRight = meter();
+        meterCard.addView(meterRight, params(-1, 10));
+        TextView meterHint = label("Mono input is mirrored to both output channels", 11, MUTED, false);
+        meterHint.setPadding(0, dp(8), 0, 0);
+        meterCard.addView(meterHint);
+        root.addView(meterCard, params(-1, -2));
+
         LinearLayout controlCard = card();
         TextView controlTitle = label("TRANSMISSION", 12, CYAN, true);
         controlCard.addView(controlTitle);
@@ -182,7 +206,44 @@ public class MainActivity extends Activity {
         footer.setPadding(dp(8), dp(18), dp(8), 0);
         root.addView(footer);
 
-        setContentView(scroll);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout splash = new LinearLayout(this);
+        splash.setOrientation(LinearLayout.VERTICAL);
+        splash.setGravity(Gravity.CENTER);
+        splash.setBackgroundColor(BG);
+        TextView logo = label("NFL", 42, WHITE, true);
+        logo.setGravity(Gravity.CENTER);
+        splash.addView(logo);
+        TextView splashSub = label("BT TRANSMITTER", 15, CYAN, true);
+        splashSub.setGravity(Gravity.CENTER);
+        splashSub.setPadding(0, dp(8), 0, 0);
+        splash.addView(splashSub);
+        TextView tagline = label("WIRELESS AUDIO LINK", 10, MUTED, true);
+        tagline.setGravity(Gravity.CENTER);
+        tagline.setPadding(0, dp(18), 0, 0);
+        splash.addView(tagline);
+        frame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
+        logo.setScaleX(0.75f);
+        logo.setScaleY(0.75f);
+        logo.setAlpha(0f);
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(550).start();
+        splashSub.setAlpha(0f);
+        splashSub.animate().alpha(1f).setStartDelay(250).setDuration(500).start();
+        tagline.setAlpha(0f);
+        tagline.animate().alpha(1f).setStartDelay(450).setDuration(450).start();
+        splash.animate().alpha(0f).setStartDelay(1450).setDuration(400)
+                .withEndAction(() -> frame.removeView(splash)).start();
+    }
+
+    private ProgressBar meter() {
+        ProgressBar p = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        p.setMax(1000);
+        p.setProgress(0);
+        p.setProgressTintList(android.content.res.ColorStateList.valueOf(CYAN));
+        p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48, 61, 80)));
+        return p;
     }
 
     private LinearLayout card() {
