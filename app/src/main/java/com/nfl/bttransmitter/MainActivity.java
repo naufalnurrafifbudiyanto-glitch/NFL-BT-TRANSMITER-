@@ -136,13 +136,13 @@ public class MainActivity extends Activity {
         LinearLayout flowRow = new LinearLayout(this);
         flowRow.setGravity(Gravity.CENTER);
         flowRow.setOrientation(LinearLayout.HORIZONTAL);
-        TextView usbNode = label("USB\\nINPUT", 13, WHITE, true);
+        TextView usbNode = label("USB\nINPUT", 13, WHITE, true);
         usbNode.setGravity(Gravity.CENTER);
         flowRow.addView(usbNode, new LinearLayout.LayoutParams(0, dp(58), 1));
         TextView arrow = label("  »»»  ", 22, CYAN, true);
         arrow.setGravity(Gravity.CENTER);
         flowRow.addView(arrow);
-        TextView btNode = label("BLUETOOTH\\nOUTPUT", 13, WHITE, true);
+        TextView btNode = label("BLUETOOTH\nOUTPUT", 13, WHITE, true);
         btNode.setGravity(Gravity.CENTER);
         flowRow.addView(btNode, new LinearLayout.LayoutParams(0, dp(58), 1));
         flowCard.addView(flowRow);
