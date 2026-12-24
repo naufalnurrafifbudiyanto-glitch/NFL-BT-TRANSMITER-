@@ -21,6 +21,7 @@ public class AudioForwardService extends Service {
     public static final String ACTION_START = "com.nfl.bttransmitter.START";
     public static final String ACTION_GAIN = "com.nfl.bttransmitter.GAIN";
     public static final String ACTION_STATUS = "com.nfl.bttransmitter.STATUS";
+    public static final String ACTION_LEVEL = "com.nfl.bttransmitter.LEVEL";
     private static final String CHANNEL = "nfl_audio_tx";
     private volatile boolean running = false;
     private volatile float gain = 0.5f;
@@ -111,21 +112,31 @@ public class AudioForwardService extends Service {
             short[] mono = new short[128];
             short[] stereo = new short[256];
             int silentReads = 0;
+            long lastMeterUpdate = 0;
             while (running) {
                 int n = recorder.read(mono, 0, mono.length, AudioRecord.READ_BLOCKING);
                 if (n < 0) throw new IllegalStateException("USB audio read failed (code " + n + ").");
                 if (n == 0) continue;
                 boolean hasSignal = false;
+                int peak = 0;
                 for (int j = 0; j < n; j++) {
                     int v = Math.round(mono[j] * gain);
                     if (v > 32767) v = 32767;
                     if (v < -32768) v = -32768;
                     short sample = (short)v;
+                    peak = Math.max(peak, Math.abs(v));
                     stereo[j * 2] = sample;
                     stereo[j * 2 + 1] = sample;
                     if (Math.abs((int)mono[j]) > 120) hasSignal = true;
                 }
                 if (hasSignal) silentReads = 0; else silentReads++;
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - lastMeterUpdate >= 100) {
+                    int level = Math.min(1000, peak * 1000 / 32768);
+                    Intent meter = new Intent(ACTION_LEVEL).setPackage(getPackageName()).putExtra("level", level);
+                    sendBroadcast(meter);
+                    lastMeterUpdate = now;
+                }
                 int offset = 0, total = n * 2;
                 while (offset < total && running) {
                     int written = player.write(stereo, offset, total - offset, AudioTrack.WRITE_BLOCKING);
