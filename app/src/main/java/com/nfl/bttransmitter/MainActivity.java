@@ -293,7 +293,10 @@ public class MainActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(PANEL);
         bg.setCornerRadius(dp(18));
+        // Subtle electric-blue neon edge around each menu panel.
+        bg.setStroke(dp(1), Color.rgb(35, 132, 220));
         box.setBackground(bg);
+        box.setElevation(dp(5));
         LinearLayout.LayoutParams p = params(-1, -2);
         p.bottomMargin = dp(14);
         box.setLayoutParams(p);
