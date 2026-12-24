@@ -7,87 +7,264 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private static final int REQ_AUDIO = 10;
-    private TextView usbStatus, btStatus, state;
+    private static final int BG = Color.rgb(10, 16, 28);
+    private static final int PANEL = Color.rgb(22, 31, 48);
+    private static final int BLUE = Color.rgb(55, 145, 255);
+    private static final int CYAN = Color.rgb(65, 220, 205);
+    private static final int WHITE = Color.rgb(242, 246, 255);
+    private static final int MUTED = Color.rgb(157, 174, 197);
+
+    private TextView usbStatus, btStatus, state, gainValue;
+    private SeekBar gainSeek;
     private int gain = 50;
+    private boolean receiverRegistered = false;
+
     private final BroadcastReceiver statusReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (AudioForwardService.ACTION_STATUS.equals(i.getAction())) {
                 String message = i.getStringExtra("message");
-                if (message != null && state != null) state.setText("Status: " + message);
+                if (message != null) setStatus(message);
             }
         }
     };
 
-    @Override public void onCreate(Bundle b) { super.onCreate(b); buildUi(); refreshDevices(); }
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        buildUi();
+        refreshDevices();
+    }
+
     @Override protected void onStart() {
         super.onStart();
-        IntentFilter f = new IntentFilter(AudioForwardService.ACTION_STATUS);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, f, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(statusReceiver, f);
+        if (!receiverRegistered) {
+            IntentFilter f = new IntentFilter(AudioForwardService.ACTION_STATUS);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(statusReceiver, f);
+            receiverRegistered = true;
+        }
     }
-    @Override protected void onStop() { try { unregisterReceiver(statusReceiver); } catch (Exception ignored) {} super.onStop(); }
+
+    @Override protected void onStop() {
+        if (receiverRegistered) {
+            try { unregisterReceiver(statusReceiver); } catch (Exception ignored) {}
+            receiverRegistered = false;
+        }
+        super.onStop();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (usbStatus != null) refreshDevices();
+    }
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(28,36,28,24); root.setBackgroundColor(0xff101820);
-        TextView title=text("NFL BT TRANSMITTER",25,0xffffffff); title.setGravity(Gravity.CENTER); root.addView(title);
-        TextView sub=text("USB AUDIO  →  BLUETOOTH",13,0xff55d6be); sub.setGravity(Gravity.CENTER); root.addView(sub);
-        usbStatus=text("USB input: checking…",16,0xffffffff); root.addView(usbStatus);
-        btStatus=text("Bluetooth output: checking…",16,0xffffffff); root.addView(btStatus);
-        TextView mono=text("INPUT MONO  •  OUTPUT STEREO (L + R)",13,0xff55d6be); root.addView(mono);
-        TextView gainLabel=text("Input gain: 50%",16,0xffffffff); root.addView(gainLabel);
-        SeekBar seek=new SeekBar(this); seek.setMax(200); seek.setProgress(gain);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s,int p,boolean u) {
-                gain=p; gainLabel.setText("Input gain: "+p+"%");
-                if (u) { Intent i=new Intent(MainActivity.this,AudioForwardService.class).setAction(AudioForwardService.ACTION_GAIN).putExtra("gain",p/100f); startService(i); }
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(22), dp(20), dp(22), dp(26));
+        scroll.addView(root);
+
+        TextView brand = label("NFL BT", 13, CYAN, true);
+        brand.setGravity(Gravity.CENTER);
+        root.addView(brand);
+
+        TextView title = label("TRANSMITTER", 27, WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
+
+        TextView subtitle = label("USB AUDIO  →  BLUETOOTH AUDIO", 12, MUTED, true);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, dp(5), 0, dp(20));
+        root.addView(subtitle);
+
+        LinearLayout routeCard = card();
+        TextView routeTitle = label("CONNECTION", 12, CYAN, true);
+        routeCard.addView(routeTitle);
+        usbStatus = label("USB input  •  Checking...", 15, WHITE, false);
+        usbStatus.setPadding(0, dp(14), 0, dp(8));
+        routeCard.addView(usbStatus);
+        btStatus = label("Bluetooth output  •  Checking...", 15, WHITE, false);
+        routeCard.addView(btStatus);
+        Button refresh = actionButton("REFRESH DEVICES", false);
+        refresh.setOnClickListener(v -> refreshDevices());
+        LinearLayout.LayoutParams refreshParams = params(-1, 46);
+        refreshParams.topMargin = dp(14);
+        routeCard.addView(refresh, refreshParams);
+        root.addView(routeCard, params(-1, -2));
+
+        LinearLayout gainCard = card();
+        TextView gainTitle = label("INPUT GAIN", 12, CYAN, true);
+        gainCard.addView(gainTitle);
+        LinearLayout gainRow = new LinearLayout(this);
+        gainRow.setGravity(Gravity.CENTER_VERTICAL);
+        gainRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView gainDesc = label("Input level", 16, WHITE, true);
+        gainRow.addView(gainDesc, new LinearLayout.LayoutParams(0, -2, 1));
+        gainValue = label("50%", 18, CYAN, true);
+        gainRow.addView(gainValue);
+        gainCard.addView(gainRow);
+        gainSeek = new SeekBar(this);
+        gainSeek.setMax(200);
+        gainSeek.setProgress(gain);
+        gainSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(BLUE));
+        gainSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(CYAN));
+        gainSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int p, boolean user) {
+                gain = p;
+                gainValue.setText(p + "%");
+                if (user) {
+                    Intent i = new Intent(MainActivity.this, AudioForwardService.class)
+                            .setAction(AudioForwardService.ACTION_GAIN).putExtra("gain", p / 100f);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+                    else startService(i);
+                }
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
-        }); root.addView(seek);
-        Button start=new Button(this); start.setText("START TRANSMISSION"); start.setOnClickListener(v->startAudio()); root.addView(start);
-        Button stop=new Button(this); stop.setText("STOP"); stop.setOnClickListener(v->{stopService(new Intent(this,AudioForwardService.class)); state.setText("Status: stopped");}); root.addView(stop);
-        state=text("Status: ready",16,0xffffffff); root.addView(state);
-        Button refresh=new Button(this); refresh.setText("REFRESH DEVICES"); refresh.setOnClickListener(v->refreshDevices()); root.addView(refresh);
-        TextView note=text("USB host/OTG and a compatible USB Audio Class sound card are required. Bluetooth A2DP adds delay.",12,0xffb0bec5); root.addView(note);
-        setContentView(root);
+        });
+        LinearLayout.LayoutParams seekParams = params(-1, -2);
+        seekParams.topMargin = dp(8);
+        gainCard.addView(gainSeek, seekParams);
+        TextView gainHint = label("Adjust the incoming USB audio level", 12, MUTED, false);
+        gainCard.addView(gainHint);
+        root.addView(gainCard, params(-1, -2));
+
+        LinearLayout controlCard = card();
+        TextView controlTitle = label("TRANSMISSION", 12, CYAN, true);
+        controlCard.addView(controlTitle);
+        TextView format = label("MONO INPUT  •  STEREO OUTPUT (L / R)", 12, MUTED, true);
+        format.setPadding(0, dp(12), 0, dp(16));
+        controlCard.addView(format);
+        Button start = actionButton("START TRANSMISSION", true);
+        start.setOnClickListener(v -> startAudio());
+        controlCard.addView(start, params(-1, 52));
+        Button stop = actionButton("STOP TRANSMISSION", false);
+        stop.setOnClickListener(v -> {
+            stopService(new Intent(this, AudioForwardService.class));
+            setStatus("Stopped");
+        });
+        LinearLayout.LayoutParams stopParams = params(-1, 48);
+        stopParams.topMargin = dp(10);
+        controlCard.addView(stop, stopParams);
+        root.addView(controlCard, params(-1, -2));
+
+        LinearLayout statusCard = card();
+        statusCard.addView(label("SYSTEM STATUS", 12, CYAN, true));
+        state = label("Ready - connect your devices", 14, WHITE, false);
+        state.setPadding(0, dp(12), 0, dp(2));
+        statusCard.addView(state);
+        root.addView(statusCard, params(-1, -2));
+
+        TextView footer = label("For music transmission • USB OTG required • Bluetooth A2DP may add audio delay", 11, MUTED, false);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(dp(8), dp(18), dp(8), 0);
+        root.addView(footer);
+
+        setContentView(scroll);
     }
-    private TextView text(String s,int size,int color) { TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); t.setPadding(0,18,0,18); return t; }
+
+    private LinearLayout card() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(17), dp(16), dp(17), dp(16));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(PANEL);
+        bg.setCornerRadius(dp(18));
+        box.setBackground(bg);
+        LinearLayout.LayoutParams p = params(-1, -2);
+        p.bottomMargin = dp(14);
+        box.setLayoutParams(p);
+        return box;
+    }
+
+    private TextView label(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return t;
+    }
+
+    private Button actionButton(String text, boolean primary) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(13);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setTextColor(WHITE);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(primary ? BLUE : Color.rgb(43, 57, 78));
+        bg.setCornerRadius(dp(13));
+        b.setBackground(bg);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams params(int width, int height) {
+        return new LinearLayout.LayoutParams(width < 0 ? width : dp(width), height < 0 ? height : dp(height));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void setStatus(String message) {
+        if (state != null) state.setText(message);
+    }
 
     private void refreshDevices() {
-        AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE); boolean usb=false,a2dp=false;
-        if (Build.VERSION.SDK_INT>=23) {
-            for(AudioDeviceInfo d:am.getDevices(AudioManager.GET_DEVICES_INPUTS))
-                if(d.getType()==AudioDeviceInfo.TYPE_USB_DEVICE||d.getType()==AudioDeviceInfo.TYPE_USB_HEADSET) usb=true;
-            for(AudioDeviceInfo d:am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
-                if(d.getType()==AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) a2dp=true;
+        AudioManager am = (AudioManager)getSystemService(AUDIO_SERVICE);
+        boolean usb = false, a2dp = false;
+        if (Build.VERSION.SDK_INT >= 23) {
+            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                if (d.getType() == AudioDeviceInfo.TYPE_USB_DEVICE || d.getType() == AudioDeviceInfo.TYPE_USB_HEADSET) usb = true;
+            }
+            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                if (d.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) a2dp = true;
+            }
         }
-        usbStatus.setText("USB input: "+(usb?"USB audio device detected":"not detected — connect OTG soundcard"));
-        btStatus.setText("Bluetooth output: "+(a2dp?"A2DP device detected":"not detected — pair speaker in Settings"));
+        usbStatus.setText("USB input  •  " + (usb ? "Connected" : "Not detected - connect OTG"));
+        usbStatus.setTextColor(usb ? CYAN : WHITE);
+        btStatus.setText("Bluetooth output  •  " + (a2dp ? "Connected" : "Not detected - pair speaker"));
+        btStatus.setTextColor(a2dp ? CYAN : WHITE);
     }
+
     private void startAudio() {
-        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQ_AUDIO); return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+            return;
         }
-        Intent i=new Intent(this,AudioForwardService.class).setAction(AudioForwardService.ACTION_START).putExtra("gain",gain/100f);
-        if(Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
-        state.setText("Status: requesting audio devices…");
+        Intent i = new Intent(this, AudioForwardService.class)
+                .setAction(AudioForwardService.ACTION_START).putExtra("gain", gain / 100f);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+        else startService(i);
+        setStatus("Starting audio transmission...");
     }
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g) {
-        super.onRequestPermissionsResult(r,p,g);
-        if(r==REQ_AUDIO&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED) startAudio();
-        else if(r==REQ_AUDIO) state.setText("Status: microphone permission denied");
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == REQ_AUDIO && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startAudio();
+        else if (request == REQ_AUDIO) setStatus("Microphone permission denied");
     }
 }
