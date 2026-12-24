@@ -97,18 +97,24 @@ public class MainActivity extends Activity {
         root.setPadding(dp(22), dp(20), dp(22), dp(26));
         scroll.addView(root);
 
-        TextView brand = label("NFL BT", 13, CYAN, true);
+        LinearLayout hero = card();
+        hero.setGravity(Gravity.CENTER);
+        TextView brand = label("NFL", 38, WHITE, true);
+        brand.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        brand.setLetterSpacing(0.14f);
+        brand.setShadowLayer(dp(12), 0, 0, CYAN);
         brand.setGravity(Gravity.CENTER);
-        root.addView(brand);
-
-        TextView title = label("TRANSMITTER", 27, WHITE, true);
+        hero.addView(brand);
+        TextView title = label("BT TRANSMITTER", 15, CYAN, true);
+        title.setLetterSpacing(0.12f);
         title.setGravity(Gravity.CENTER);
-        root.addView(title);
-
-        TextView subtitle = label("USB AUDIO  →  BLUETOOTH AUDIO", 12, MUTED, true);
+        title.setPadding(0, dp(2), 0, dp(7));
+        hero.addView(title);
+        TextView subtitle = label("WIRELESS AUDIO SYSTEM", 10, MUTED, true);
+        subtitle.setLetterSpacing(0.18f);
         subtitle.setGravity(Gravity.CENTER);
-        subtitle.setPadding(0, dp(5), 0, dp(20));
-        root.addView(subtitle);
+        hero.addView(subtitle);
+        root.addView(hero);
 
         LinearLayout routeCard = card();
         TextView routeTitle = label("CONNECTION", 12, CYAN, true);
@@ -123,7 +129,27 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams refreshParams = params(-1, 46);
         refreshParams.topMargin = dp(14);
         routeCard.addView(refresh, refreshParams);
-        root.addView(routeCard, params(-1, -2));
+        root.addView(routeCard);
+
+        LinearLayout flowCard = card();
+        flowCard.addView(label("AUDIO ROUTE", 12, CYAN, true));
+        LinearLayout flowRow = new LinearLayout(this);
+        flowRow.setGravity(Gravity.CENTER);
+        flowRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView usbNode = label("USB\\nINPUT", 13, WHITE, true);
+        usbNode.setGravity(Gravity.CENTER);
+        flowRow.addView(usbNode, new LinearLayout.LayoutParams(0, dp(58), 1));
+        TextView arrow = label("  »»»  ", 22, CYAN, true);
+        arrow.setGravity(Gravity.CENTER);
+        flowRow.addView(arrow);
+        TextView btNode = label("BLUETOOTH\\nOUTPUT", 13, WHITE, true);
+        btNode.setGravity(Gravity.CENTER);
+        flowRow.addView(btNode, new LinearLayout.LayoutParams(0, dp(58), 1));
+        flowCard.addView(flowRow);
+        TextView routeHint = label("Live mono audio is sent to both stereo channels", 11, MUTED, false);
+        routeHint.setGravity(Gravity.CENTER);
+        flowCard.addView(routeHint);
+        root.addView(flowCard);
 
         LinearLayout gainCard = card();
         TextView gainTitle = label("INPUT GAIN", 12, CYAN, true);
@@ -160,7 +186,7 @@ public class MainActivity extends Activity {
         gainCard.addView(gainSeek, seekParams);
         TextView gainHint = label("Adjust the incoming USB audio level", 12, MUTED, false);
         gainCard.addView(gainHint);
-        root.addView(gainCard, params(-1, -2));
+        root.addView(gainCard);
 
         LinearLayout meterCard = card();
         meterCard.addView(label("LIVE AUDIO LEVEL", 12, CYAN, true));
@@ -175,7 +201,7 @@ public class MainActivity extends Activity {
         TextView meterHint = label("Mono input is mirrored to both output channels", 11, MUTED, false);
         meterHint.setPadding(0, dp(8), 0, 0);
         meterCard.addView(meterHint);
-        root.addView(meterCard, params(-1, -2));
+        root.addView(meterCard);
 
         LinearLayout controlCard = card();
         TextView controlTitle = label("TRANSMISSION", 12, CYAN, true);
@@ -194,14 +220,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams stopParams = params(-1, 48);
         stopParams.topMargin = dp(10);
         controlCard.addView(stop, stopParams);
-        root.addView(controlCard, params(-1, -2));
+        root.addView(controlCard);
 
         LinearLayout statusCard = card();
         statusCard.addView(label("SYSTEM STATUS", 12, CYAN, true));
         state = label("Ready - connect your devices", 14, WHITE, false);
         state.setPadding(0, dp(12), 0, dp(2));
         statusCard.addView(state);
-        root.addView(statusCard, params(-1, -2));
+        root.addView(statusCard);
 
         TextView footer = label("For music transmission • USB OTG required • Bluetooth A2DP may add audio delay", 11, MUTED, false);
         footer.setGravity(Gravity.CENTER);
