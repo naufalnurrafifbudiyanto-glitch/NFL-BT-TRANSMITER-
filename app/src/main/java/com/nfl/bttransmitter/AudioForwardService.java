@@ -20,11 +20,13 @@ import android.os.Process;
 public class AudioForwardService extends Service {
     public static final String ACTION_START = "com.nfl.bttransmitter.START";
     public static final String ACTION_GAIN = "com.nfl.bttransmitter.GAIN";
+    public static final String ACTION_BUFFER = "com.nfl.bttransmitter.BUFFER";
     public static final String ACTION_STATUS = "com.nfl.bttransmitter.STATUS";
     public static final String ACTION_LEVEL = "com.nfl.bttransmitter.LEVEL";
     private static final String CHANNEL = "nfl_audio_tx";
     private volatile boolean running = false;
     private volatile float gain = 0.5f;
+    private volatile int bufferFrames = 512;
     private Thread worker;
     private AudioRecord recorder;
     private AudioTrack player;
@@ -47,8 +49,26 @@ public class AudioForwardService extends Service {
             gain = intent.getFloatExtra("gain", 0.5f);
             return START_NOT_STICKY;
         }
+        if (intent != null && ACTION_BUFFER.equals(intent.getAction())) {
+            bufferFrames = clampBufferFrames(intent.getIntExtra("bufferFrames", bufferFrames));
+            AudioTrack activePlayer = player;
+            if (activePlayer != null && activePlayer.getState() == AudioTrack.STATE_INITIALIZED) {
+                try {
+                    int capacity = activePlayer.getBufferCapacityInFrames();
+                    int requested = capacity > 0 ? Math.min(capacity, bufferFrames) : bufferFrames;
+                    int actual = activePlayer.setBufferSizeInFrames(requested);
+                    sendStatus("buffer applied: " + actual + " frames");
+                } catch (Exception e) {
+                    sendStatus("buffer saved for next start: " + safeMessage(e));
+                }
+            } else {
+                sendStatus("buffer saved: " + bufferFrames + " frames (applies on start)");
+            }
+            return START_NOT_STICKY;
+        }
         if (running || (worker != null && worker.isAlive())) return START_NOT_STICKY;
         gain = intent == null ? 0.5f : intent.getFloatExtra("gain", 0.5f);
+        if (intent != null) bufferFrames = clampBufferFrames(intent.getIntExtra("bufferFrames", bufferFrames));
         createChannel();
         startForeground(7, notification("Checking USB and Bluetooth…"));
         sendStatus("checking USB and Bluetooth…");
@@ -103,12 +123,11 @@ public class AudioForwardService extends Service {
             if (player.getState() != AudioTrack.STATE_INITIALIZED)
                 throw new IllegalStateException("Bluetooth audio output could not initialize.");
 
-            // Limit the app-side playback queue to about 10.7 ms at 48 kHz,
-            // but never request more frames than this device's track capacity.
-            // Bluetooth A2DP may still maintain additional internal buffering.
+            // Apply the user-selected app-side output buffer. Android clamps this
+            // to the device's supported range; Bluetooth A2DP adds its own buffering.
             int trackCapacity = player.getBufferCapacityInFrames();
             if (trackCapacity > 0) {
-                player.setBufferSizeInFrames(Math.min(trackCapacity, 512));
+                player.setBufferSizeInFrames(Math.min(trackCapacity, bufferFrames));
             }
 
             if (!player.setPreferredDevice(bt))
@@ -175,6 +194,10 @@ public class AudioForwardService extends Service {
             stopForeground(true);
             stopSelf();
         }
+    }
+
+    private int clampBufferFrames(int value) {
+        return Math.max(128, Math.min(2048, value));
     }
 
     private int[] calculateSpectrum(short[] samples) {
