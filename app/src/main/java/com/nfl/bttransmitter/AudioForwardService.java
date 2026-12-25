@@ -200,7 +200,7 @@ public class AudioForwardService extends Service {
     }
 
     private int clampBufferFrames(int value) {
-        return Math.max(128, Math.min(2048, value));
+        return Math.max(16, Math.min(2048, value));
     }
 
     private int[] calculateSpectrum(short[] samples) {
