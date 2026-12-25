@@ -13,6 +13,9 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
+import android.view.MotionEvent;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
@@ -258,12 +261,42 @@ public class MainActivity extends Activity {
 
     private class SpectrumView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int[] values = new int[8];
+        private final float[] values = new float[8];
+        private final int[] targets = new int[8];
+        private final Handler animationHandler = new Handler(Looper.getMainLooper());
+        private boolean framePending = false;
+        private final Runnable animationFrame = new Runnable() {
+            @Override public void run() {
+                framePending = false;
+                boolean moving = false;
+                for (int i = 0; i < 8; i++) {
+                    float difference = targets[i] - values[i];
+                    // Quick attack, slower release: lively but not jittery.
+                    float factor = difference > 0 ? 0.42f : 0.14f;
+                    values[i] += difference * factor;
+                    if (Math.abs(difference) > 0.7f) moving = true;
+                    else values[i] = targets[i];
+                }
+                invalidate();
+                if (moving) scheduleFrame();
+            }
+        };
+
         SpectrumView(Context context) { super(context); }
+
         void setBands(int[] bands) {
-            for (int i = 0; i < 8; i++) values[i] = Math.max(0, Math.min(100, bands.length > i ? bands[i] : 0));
-            invalidate();
+            for (int i = 0; i < 8; i++)
+                targets[i] = Math.max(0, Math.min(100, bands.length > i ? bands[i] : 0));
+            scheduleFrame();
         }
+
+        private void scheduleFrame() {
+            if (!framePending) {
+                framePending = true;
+                animationHandler.postDelayed(animationFrame, 40); // about 25 FPS
+            }
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float gap = dp(7), barWidth = (getWidth() - gap * 7) / 8f;
@@ -278,6 +311,12 @@ public class MainActivity extends Activity {
                 paint.setColor(MUTED); paint.setTextSize(dp(8)); paint.setTextAlign(Paint.Align.CENTER);
                 canvas.drawText(labels[i], x + barWidth/2f, getHeight()-dp(2), paint);
             }
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            animationHandler.removeCallbacks(animationFrame);
+            framePending = false;
+            super.onDetachedFromWindow();
         }
     }
 
@@ -317,8 +356,25 @@ public class MainActivity extends Activity {
         bg.setColor(primary ? BLUE : Color.rgb(43, 57, 78));
         bg.setCornerRadius(dp(13));
         bg.setStroke(dp(1), primary ? CYAN : Color.rgb(48, 133, 205));
-        b.setBackground(bg);
+        GradientDrawable rippleMask = new GradientDrawable();
+        rippleMask.setColor(Color.WHITE);
+        rippleMask.setCornerRadius(dp(13));
+        // Native ripple plus a small press scale gives clear touch feedback.
+        b.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(Color.argb(75, 80, 225, 255)), bg, rippleMask));
         b.setAllCaps(false);
+        b.setMinHeight(dp(46));
+        b.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                view.animate().scaleX(0.975f).scaleY(0.975f).alpha(0.88f)
+                        .setDuration(75).start();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                view.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                        .setDuration(115).start();
+            }
+            return false;
+        });
         return b;
     }
 
