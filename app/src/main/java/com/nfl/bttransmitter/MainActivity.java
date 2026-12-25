@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         bufferFrames = getSharedPreferences("audio_settings", MODE_PRIVATE).getInt("buffer_frames", 512);
-        bufferFrames = Math.max(128, Math.min(2048, bufferFrames));
+        bufferFrames = Math.max(16, Math.min(2048, bufferFrames));
         buildUi();
         refreshDevices();
     }
@@ -182,13 +182,13 @@ public class MainActivity extends Activity {
         bufferRow.addView(bufferValue);
         bufferCard.addView(bufferRow);
         bufferSeek = new SeekBar(this);
-        bufferSeek.setMax(1920); // 128 to 2048 frames
-        bufferSeek.setProgress(bufferFrames - 128);
+        bufferSeek.setMax(127); // 16 to 2048 frames, 16-frame increments
+        bufferSeek.setProgress((bufferFrames - 16) / 16);
         bufferSeek.setProgressTintList(ColorStateList.valueOf(BLUE));
         bufferSeek.setThumbTintList(ColorStateList.valueOf(CYAN));
         bufferSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int p, boolean user) {
-                bufferValue.setText((p + 128) + " frames");
+                bufferValue.setText((p * 16 + 16) + " frames");
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams bufferSeekParams = params(-1, -2);
         bufferSeekParams.topMargin = dp(8);
         bufferCard.addView(bufferSeek, bufferSeekParams);
-        TextView bufferHint = label("128–2048 frames • Smaller values may reduce app-side delay but can cause audio dropouts.", 12, MUTED, false);
+        TextView bufferHint = label("16–2048 frames • 16-frame steps. Very small values may be clamped by Android or cause dropouts.", 12, MUTED, false);
         bufferCard.addView(bufferHint);
         Button applyBuffer = actionButton("APPLY BUFFER", true);
         LinearLayout.LayoutParams applyBufferParams = params(-1, 46);
@@ -446,7 +446,7 @@ public class MainActivity extends Activity {
     }
 
     private void applyBufferSettings() {
-        bufferFrames = Math.max(128, Math.min(2048, bufferSeek.getProgress() + 128));
+        bufferFrames = Math.max(16, Math.min(2048, bufferSeek.getProgress() * 16 + 16));
         getSharedPreferences("audio_settings", MODE_PRIVATE).edit()
                 .putInt("buffer_frames", bufferFrames).apply();
         Intent i = new Intent(this, AudioForwardService.class)
