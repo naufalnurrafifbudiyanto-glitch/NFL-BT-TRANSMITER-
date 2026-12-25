@@ -22,6 +22,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.LinearLayout;
@@ -104,21 +105,11 @@ public class MainActivity extends Activity {
 
         LinearLayout hero = card();
         hero.setGravity(Gravity.CENTER);
-        TextView brand = label("N   F   L", 42, WHITE, true);
-        brand.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-        brand.setLetterSpacing(0.20f);
-        brand.setShadowLayer(dp(12), 0, 0, CYAN);
-        brand.setGravity(Gravity.CENTER);
-        hero.addView(brand);
-        TextView title = label("BT TRANSMITTER", 15, CYAN, true);
-        title.setLetterSpacing(0.12f);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(2), 0, dp(7));
-        hero.addView(title);
-        TextView subtitle = label("WIRELESS AUDIO SYSTEM", 10, MUTED, true);
-        subtitle.setLetterSpacing(0.18f);
-        subtitle.setGravity(Gravity.CENTER);
-        hero.addView(subtitle);
+        ImageView brand = new ImageView(this);
+        brand.setImageResource(R.drawable.nfl_logo);
+        brand.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams brandParams = params(-1, 210);
+        hero.addView(brand, brandParams);
         root.addView(hero);
 
         LinearLayout routeCard = card();
@@ -227,49 +218,30 @@ public class MainActivity extends Activity {
         splash.setOrientation(LinearLayout.VERTICAL);
         splash.setGravity(Gravity.CENTER);
         splash.setBackgroundColor(BG);
-        TextView logo = label("NFL", 76, WHITE, true);
-        logo.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-        logo.setLetterSpacing(0.12f);
-        logo.setGravity(Gravity.CENTER);
-        logo.setShadowLayer(dp(22), 0, 0, CYAN);
-        splash.addView(logo);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.nfl_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams splashLogoParams = params(310, 310);
+        splash.addView(logo, splashLogoParams);
 
-        View logoAccent = new View(this);
-        GradientDrawable accentBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.TRANSPARENT, CYAN, BLUE, Color.TRANSPARENT});
-        accentBg.setCornerRadius(dp(3));
-        logoAccent.setBackground(accentBg);
-        LinearLayout.LayoutParams accentParams = params(126, 3);
-        accentParams.topMargin = dp(3);
-        accentParams.bottomMargin = dp(14);
-        splash.addView(logoAccent, accentParams);
-
-        TextView splashSub = label("BT TRANSMITTER", 16, CYAN, true);
-        splashSub.setLetterSpacing(0.16f);
-        splashSub.setGravity(Gravity.CENTER);
-        splash.addView(splashSub);
         TextView tagline = label("WIRELESS AUDIO  •  LIVE TRANSMISSION", 10, MUTED, true);
         tagline.setLetterSpacing(0.10f);
         tagline.setGravity(Gravity.CENTER);
-        tagline.setPadding(0, dp(18), 0, 0);
+        tagline.setPadding(0, dp(8), 0, 0);
         splash.addView(tagline);
         frame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         // Keep the splash visible long enough for its first frame to be drawn.
-        logo.setScaleX(0.62f);
-        logo.setScaleY(0.62f);
+        logo.setScaleX(0.82f);
+        logo.setScaleY(0.82f);
         logo.setAlpha(0f);
-        splashSub.setAlpha(0f);
         tagline.setAlpha(0f);
         setContentView(frame);
 
         frame.post(() -> {
-            logo.animate().alpha(1f).scaleX(1.08f).scaleY(1.08f)
+            logo.animate().alpha(1f).scaleX(1.04f).scaleY(1.04f)
                     .setDuration(600).withEndAction(() ->
                             logo.animate().scaleX(1f).scaleY(1f).setDuration(180).start()).start();
-            splashSub.animate().alpha(1f).setStartDelay(250)
-                    .setDuration(550).start();
-            tagline.animate().alpha(1f).setStartDelay(500)
+            tagline.animate().alpha(1f).setStartDelay(350)
                     .setDuration(500).start();
 
             // Remove the splash after a fixed hold, even if system animations are disabled.
