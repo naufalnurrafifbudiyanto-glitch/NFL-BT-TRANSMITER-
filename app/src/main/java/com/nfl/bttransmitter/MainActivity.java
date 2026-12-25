@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
 
     private TextView usbStatus, btStatus, state, gainValue, bufferValue;
     private SeekBar bufferSeek;
+    private Button applyBufferButton;
     private int bufferFrames = 512;
     private SpectrumView spectrumLeft, spectrumRight;
     private SeekBar gainSeek;
@@ -189,6 +190,7 @@ public class MainActivity extends Activity {
         bufferSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int p, boolean user) {
                 bufferValue.setText((p * 16 + 16) + " frames");
+                if (user && applyBufferButton != null) applyBufferButton.setText("APPLY BUFFER");
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
@@ -198,11 +200,11 @@ public class MainActivity extends Activity {
         bufferCard.addView(bufferSeek, bufferSeekParams);
         TextView bufferHint = label("16–2048 frames • 16-frame steps. Very small values may be clamped by Android or cause dropouts.", 12, MUTED, false);
         bufferCard.addView(bufferHint);
-        Button applyBuffer = actionButton("APPLY BUFFER", true);
+        applyBufferButton = actionButton("APPLY BUFFER", true);
         LinearLayout.LayoutParams applyBufferParams = params(-1, 46);
         applyBufferParams.topMargin = dp(12);
-        bufferCard.addView(applyBuffer, applyBufferParams);
-        applyBuffer.setOnClickListener(v -> applyBufferSettings());
+        bufferCard.addView(applyBufferButton, applyBufferParams);
+        applyBufferButton.setOnClickListener(v -> applyBufferSettings());
         root.addView(bufferCard);
 
         LinearLayout meterCard = card();
@@ -232,6 +234,7 @@ public class MainActivity extends Activity {
         start.setOnClickListener(v -> startAudio());
         controlCard.addView(start, params(-1, 52));
         Button stop = actionButton("STOP TRANSMISSION", false);
+        styleDangerButton(stop);
         stop.setOnClickListener(v -> {
             stopService(new Intent(this, AudioForwardService.class));
             setStatus("Stopped");
@@ -416,6 +419,18 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private void styleDangerButton(Button button) {
+        GradientDrawable red = new GradientDrawable();
+        red.setColor(Color.rgb(190, 45, 58));
+        red.setCornerRadius(dp(13));
+        red.setStroke(dp(1), Color.rgb(255, 105, 115));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(dp(13));
+        button.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(Color.argb(90, 255, 190, 190)), red, mask));
+    }
+
     private LinearLayout.LayoutParams params(int width, int height) {
         return new LinearLayout.LayoutParams(width < 0 ? width : dp(width), height < 0 ? height : dp(height));
     }
@@ -453,6 +468,7 @@ public class MainActivity extends Activity {
                 .setAction(AudioForwardService.ACTION_BUFFER)
                 .putExtra("bufferFrames", bufferFrames);
         startService(i);
+        if (applyBufferButton != null) applyBufferButton.setText("APPLIED");
         setStatus("Buffer setting applied: " + bufferFrames + " frames");
     }
 
