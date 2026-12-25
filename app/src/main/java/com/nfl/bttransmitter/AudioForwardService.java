@@ -29,6 +29,19 @@ public class AudioForwardService extends Service {
     private AudioRecord recorder;
     private AudioTrack player;
 
+    // Precompute the Hann window and Goertzel coefficients once, not on the
+    // audio thread every time a spectrum frame is analyzed.
+    private static final int ANALYSIS_SIZE = 2048;
+    private static final double[] SPECTRUM_FREQUENCIES = {80, 160, 315, 630, 1250, 2500, 5000, 10000};
+    private static final double[] SPECTRUM_WINDOW = new double[ANALYSIS_SIZE];
+    private static final double[] SPECTRUM_COEFFICIENTS = new double[SPECTRUM_FREQUENCIES.length];
+    static {
+        for (int i = 0; i < ANALYSIS_SIZE; i++)
+            SPECTRUM_WINDOW[i] = 0.5 - 0.5 * Math.cos(2.0 * Math.PI * i / (ANALYSIS_SIZE - 1));
+        for (int i = 0; i < SPECTRUM_FREQUENCIES.length; i++)
+            SPECTRUM_COEFFICIENTS[i] = 2.0 * Math.cos(2.0 * Math.PI * SPECTRUM_FREQUENCIES[i] / 48000.0);
+    }
+
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && ACTION_GAIN.equals(intent.getAction())) {
             gain = intent.getFloatExtra("gain", 0.5f);
@@ -165,15 +178,12 @@ public class AudioForwardService extends Service {
     }
 
     private int[] calculateSpectrum(short[] samples) {
-        final double[] frequencies = {80, 160, 315, 630, 1250, 2500, 5000, 10000};
-        final int n = samples.length;
-        int[] result = new int[frequencies.length];
-        for (int band = 0; band < frequencies.length; band++) {
-            double omega = 2.0 * Math.PI * frequencies[band] / 48000.0;
-            double coeff = 2.0 * Math.cos(omega), q1 = 0, q2 = 0;
+        final int n = Math.min(samples.length, ANALYSIS_SIZE);
+        int[] result = new int[SPECTRUM_FREQUENCIES.length];
+        for (int band = 0; band < SPECTRUM_FREQUENCIES.length; band++) {
+            double coeff = SPECTRUM_COEFFICIENTS[band], q1 = 0, q2 = 0;
             for (int i = 0; i < n; i++) {
-                double window = 0.5 - 0.5 * Math.cos(2.0 * Math.PI * i / (n - 1));
-                double q0 = samples[i] * window + coeff * q1 - q2;
+                double q0 = samples[i] * SPECTRUM_WINDOW[i] + coeff * q1 - q2;
                 q2 = q1; q1 = q0;
             }
             double power = q1*q1 + q2*q2 - coeff*q1*q2;
