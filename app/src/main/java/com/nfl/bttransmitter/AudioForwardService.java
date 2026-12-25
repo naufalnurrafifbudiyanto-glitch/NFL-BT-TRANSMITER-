@@ -62,7 +62,10 @@ public class AudioForwardService extends Service {
                     sendStatus("buffer saved for next start: " + safeMessage(e));
                 }
             } else {
-                sendStatus("buffer saved: " + bufferFrames + " frames (applies on start)");
+                // If startup is already in progress, the worker will use the new
+                // value when it creates AudioTrack. Otherwise this was only a
+                // settings update; do not leave an idle started service behind.
+                if (worker == null || !worker.isAlive()) stopSelf();
             }
             return START_NOT_STICKY;
         }
@@ -112,7 +115,7 @@ public class AudioForwardService extends Service {
                     .setAudioFormat(fmt)
                     // Use Android's minimum supported output buffer; avoid adding
                     // an unnecessary 4096-byte floor to the playback queue.
-                    .setBufferSizeInBytes(minOut)
+                    .setBufferSizeInBytes(Math.max(minOut, 2048 * 4))
                     .setTransferMode(AudioTrack.MODE_STREAM);
             // This API exists from Android 8.0 (API 26). It is a request to
             // Android; Bluetooth A2DP may still impose its own unavoidable delay.
