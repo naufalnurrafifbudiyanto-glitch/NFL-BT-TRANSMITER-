@@ -43,10 +43,12 @@ public class MainActivity extends Activity {
     private static final int WHITE = Color.rgb(242, 246, 255);
     private static final int MUTED = Color.rgb(157, 174, 197);
 
-    private TextView usbStatus, btStatus, state, gainValue;
+    private TextView usbStatus, btStatus, state, gainValue, bufferValue;
     private SpectrumView spectrumLeft, spectrumRight;
-    private SeekBar gainSeek;
+    private SeekBar gainSeek, bufferSeek;
+    private Button applyBufferButton;
     private int gain = 50;
+    private int bufferFrames = 512;
     private boolean receiverRegistered = false;
 
     private final BroadcastReceiver statusReceiver = new BroadcastReceiver() {
@@ -68,6 +70,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        SharedPreferences prefs = getSharedPreferences("nfl_settings", MODE_PRIVATE);
+        bufferFrames = Math.max(512, Math.min(2048, prefs.getInt("buffer_frames", 512)));
         buildUi();
         refreshDevices();
     }
@@ -167,6 +171,45 @@ public class MainActivity extends Activity {
         TextView gainHint = label("Adjust the incoming USB audio level", 12, MUTED, false);
         gainCard.addView(gainHint);
         root.addView(gainCard);
+
+        LinearLayout bufferCard = card();
+        bufferCard.addView(label("AUDIO BUFFER", 12, CYAN, true));
+        LinearLayout bufferRow = new LinearLayout(this);
+        bufferRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bufferDesc = label("Playback buffer", 16, WHITE, true);
+        bufferRow.addView(bufferDesc, new LinearLayout.LayoutParams(0, -2, 1));
+        bufferValue = label(bufferFrames + " frames", 18, CYAN, true);
+        bufferRow.addView(bufferValue);
+        bufferCard.addView(bufferRow);
+        bufferSeek = new SeekBar(this);
+        bufferSeek.setMax(48); // 512..2048 frames in 32-frame steps
+        bufferSeek.setProgress((bufferFrames - 512) / 32);
+        bufferSeek.setProgressTintList(ColorStateList.valueOf(BLUE));
+        bufferSeek.setThumbTintList(ColorStateList.valueOf(CYAN));
+        bufferSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar seek, int progress, boolean fromUser) {
+                bufferFrames = 512 + progress * 32;
+                bufferValue.setText(bufferFrames + " frames");
+                if (fromUser && applyBufferButton != null) applyBufferButton.setText("APPLY BUFFER");
+            }
+            public void onStartTrackingTouch(SeekBar seek) {}
+            public void onStopTrackingTouch(SeekBar seek) {}
+        });
+        bufferCard.addView(bufferSeek, params(-1, -2));
+        applyBufferButton = actionButton("APPLY BUFFER", false);
+        applyBufferButton.setOnClickListener(v -> {
+            getSharedPreferences("nfl_settings", MODE_PRIVATE).edit()
+                    .putInt("buffer_frames", bufferFrames).apply();
+            applyBufferButton.setText("APPLIED");
+            setStatus("Buffer saved — stop and restart transmission to apply");
+        });
+        LinearLayout.LayoutParams applyParams = params(-1, 46);
+        applyParams.topMargin = dp(8);
+        bufferCard.addView(applyBufferButton, applyParams);
+        TextView bufferHint = label("512 frames is the low-latency baseline. Higher values may improve stability but add delay. Applied after restart.", 11, MUTED, false);
+        bufferHint.setPadding(0, dp(8), 0, 0);
+        bufferCard.addView(bufferHint);
+        root.addView(bufferCard);
 
         LinearLayout meterCard = card();
         meterCard.addView(label("LIVE SPECTRUM ANALYZER", 12, CYAN, true));
@@ -427,7 +470,8 @@ public class MainActivity extends Activity {
             return;
         }
         Intent i = new Intent(this, AudioForwardService.class)
-                .setAction(AudioForwardService.ACTION_START).putExtra("gain", gain / 100f);
+                .setAction(AudioForwardService.ACTION_START).putExtra("gain", gain / 100f)
+                .putExtra("bufferFrames", bufferFrames);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
         else startService(i);
         setStatus("Starting audio transmission...");
