@@ -180,9 +180,9 @@ public class AudioForwardService extends Service {
     }
 
     private int clampBufferFrames(int value) {
-        // Keep a conservative floor: smaller queues can cause repeated underruns
-        // on some Android/Bluetooth combinations. Larger values trade latency for stability.
-        return Math.max(512, Math.min(2048, value));
+        // Allow experimental low buffer sizes. Very small values may underrun
+        // depending on the Android device and Bluetooth output path.
+        return Math.max(16, Math.min(2048, value));
     }
 
     private int[] calculateSpectrum(short[] samples) {
