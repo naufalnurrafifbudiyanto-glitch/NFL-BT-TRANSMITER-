@@ -25,6 +25,7 @@ public class AudioForwardService extends Service {
     private static final String CHANNEL = "nfl_audio_tx";
     private volatile boolean running = false;
     private volatile float gain = 0.5f;
+    private volatile int bufferFrames = 512;
     private Thread worker;
     private AudioRecord recorder;
     private AudioTrack player;
@@ -49,6 +50,7 @@ public class AudioForwardService extends Service {
         }
         if (running || (worker != null && worker.isAlive())) return START_NOT_STICKY;
         gain = intent == null ? 0.5f : intent.getFloatExtra("gain", 0.5f);
+        bufferFrames = clampBufferFrames(intent == null ? 512 : intent.getIntExtra("bufferFrames", 512));
         createChannel();
         startForeground(7, notification("Checking USB and Bluetooth…"));
         sendStatus("checking USB and Bluetooth…");
@@ -108,7 +110,7 @@ public class AudioForwardService extends Service {
             // Bluetooth A2DP may still maintain additional internal buffering.
             int trackCapacity = player.getBufferCapacityInFrames();
             if (trackCapacity > 0) {
-                player.setBufferSizeInFrames(Math.min(trackCapacity, 512));
+                player.setBufferSizeInFrames(Math.min(trackCapacity, bufferFrames));
             }
 
             if (!player.setPreferredDevice(bt))
@@ -175,6 +177,12 @@ public class AudioForwardService extends Service {
             stopForeground(true);
             stopSelf();
         }
+    }
+
+    private int clampBufferFrames(int value) {
+        // Keep a conservative floor: smaller queues can cause repeated underruns
+        // on some Android/Bluetooth combinations. Larger values trade latency for stability.
+        return Math.max(512, Math.min(2048, value));
     }
 
     private int[] calculateSpectrum(short[] samples) {
