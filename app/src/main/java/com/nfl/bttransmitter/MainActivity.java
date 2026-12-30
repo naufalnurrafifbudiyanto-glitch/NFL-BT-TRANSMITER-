@@ -43,10 +43,7 @@ public class MainActivity extends Activity {
     private static final int WHITE = Color.rgb(242, 246, 255);
     private static final int MUTED = Color.rgb(157, 174, 197);
 
-    private TextView usbStatus, btStatus, state, gainValue, bufferValue;
-    private SeekBar bufferSeek;
-    private Button applyBufferButton;
-    private int bufferFrames = 512;
+    private TextView usbStatus, btStatus, state, gainValue;
     private SpectrumView spectrumLeft, spectrumRight;
     private SeekBar gainSeek;
     private int gain = 50;
@@ -71,8 +68,6 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        bufferFrames = getSharedPreferences("audio_settings", MODE_PRIVATE).getInt("buffer_frames", 512);
-        bufferFrames = Math.max(16, Math.min(2048, bufferFrames));
         buildUi();
         refreshDevices();
     }
@@ -172,40 +167,6 @@ public class MainActivity extends Activity {
         TextView gainHint = label("Adjust the incoming USB audio level", 12, MUTED, false);
         gainCard.addView(gainHint);
         root.addView(gainCard);
-
-        LinearLayout bufferCard = card();
-        bufferCard.addView(label("AUDIO BUFFER", 12, CYAN, true));
-        LinearLayout bufferRow = new LinearLayout(this);
-        bufferRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView bufferDesc = label("Output buffer", 16, WHITE, true);
-        bufferRow.addView(bufferDesc, new LinearLayout.LayoutParams(0, -2, 1));
-        bufferValue = label(bufferFrames + " frames", 18, CYAN, true);
-        bufferRow.addView(bufferValue);
-        bufferCard.addView(bufferRow);
-        bufferSeek = new SeekBar(this);
-        bufferSeek.setMax(127); // 16 to 2048 frames, 16-frame increments
-        bufferSeek.setProgress((bufferFrames - 16) / 16);
-        bufferSeek.setProgressTintList(ColorStateList.valueOf(BLUE));
-        bufferSeek.setThumbTintList(ColorStateList.valueOf(CYAN));
-        bufferSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int p, boolean user) {
-                bufferValue.setText((p * 16 + 16) + " frames");
-                if (user && applyBufferButton != null) applyBufferButton.setText("APPLY BUFFER");
-            }
-            public void onStartTrackingTouch(SeekBar s) {}
-            public void onStopTrackingTouch(SeekBar s) {}
-        });
-        LinearLayout.LayoutParams bufferSeekParams = params(-1, -2);
-        bufferSeekParams.topMargin = dp(8);
-        bufferCard.addView(bufferSeek, bufferSeekParams);
-        TextView bufferHint = label("16–2048 frames • 16-frame steps. Very small values may be clamped by Android or cause dropouts.", 12, MUTED, false);
-        bufferCard.addView(bufferHint);
-        applyBufferButton = actionButton("APPLY BUFFER", true);
-        LinearLayout.LayoutParams applyBufferParams = params(-1, 46);
-        applyBufferParams.topMargin = dp(12);
-        bufferCard.addView(applyBufferButton, applyBufferParams);
-        applyBufferButton.setOnClickListener(v -> applyBufferSettings());
-        root.addView(bufferCard);
 
         LinearLayout meterCard = card();
         meterCard.addView(label("LIVE SPECTRUM ANALYZER", 12, CYAN, true));
@@ -460,26 +421,13 @@ public class MainActivity extends Activity {
         btStatus.setTextColor(a2dp ? CYAN : WHITE);
     }
 
-    private void applyBufferSettings() {
-        bufferFrames = Math.max(16, Math.min(2048, bufferSeek.getProgress() * 16 + 16));
-        getSharedPreferences("audio_settings", MODE_PRIVATE).edit()
-                .putInt("buffer_frames", bufferFrames).apply();
-        Intent i = new Intent(this, AudioForwardService.class)
-                .setAction(AudioForwardService.ACTION_BUFFER)
-                .putExtra("bufferFrames", bufferFrames);
-        startService(i);
-        if (applyBufferButton != null) applyBufferButton.setText("APPLIED");
-        setStatus("Buffer setting applied: " + bufferFrames + " frames");
-    }
-
     private void startAudio() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
             return;
         }
         Intent i = new Intent(this, AudioForwardService.class)
-                .setAction(AudioForwardService.ACTION_START).putExtra("gain", gain / 100f)
-                .putExtra("bufferFrames", bufferFrames);
+                .setAction(AudioForwardService.ACTION_START).putExtra("gain", gain / 100f);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
         else startService(i);
         setStatus("Starting audio transmission...");
