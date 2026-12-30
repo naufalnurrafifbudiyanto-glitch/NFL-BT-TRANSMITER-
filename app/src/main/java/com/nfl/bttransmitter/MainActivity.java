@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private Button applyBufferButton;
     private int gain = 50;
     private int bufferFrames = 512;
+    private int appliedBufferFrames = 512;
     private boolean receiverRegistered = false;
 
     private final BroadcastReceiver statusReceiver = new BroadcastReceiver() {
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BG);
         SharedPreferences prefs = getSharedPreferences("nfl_settings", MODE_PRIVATE);
         bufferFrames = Math.max(512, Math.min(2048, prefs.getInt("buffer_frames", 512)));
+        appliedBufferFrames = bufferFrames;
         buildUi();
         refreshDevices();
     }
@@ -198,8 +200,9 @@ public class MainActivity extends Activity {
         bufferCard.addView(bufferSeek, params(-1, -2));
         applyBufferButton = actionButton("APPLY BUFFER", false);
         applyBufferButton.setOnClickListener(v -> {
+            appliedBufferFrames = bufferFrames;
             getSharedPreferences("nfl_settings", MODE_PRIVATE).edit()
-                    .putInt("buffer_frames", bufferFrames).apply();
+                    .putInt("buffer_frames", appliedBufferFrames).apply();
             applyBufferButton.setText("APPLIED");
             setStatus("Buffer saved — stop and restart transmission to apply");
         });
@@ -471,7 +474,7 @@ public class MainActivity extends Activity {
         }
         Intent i = new Intent(this, AudioForwardService.class)
                 .setAction(AudioForwardService.ACTION_START).putExtra("gain", gain / 100f)
-                .putExtra("bufferFrames", bufferFrames);
+                .putExtra("bufferFrames", appliedBufferFrames);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
         else startService(i);
         setStatus("Starting audio transmission...");
