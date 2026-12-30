@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         SharedPreferences prefs = getSharedPreferences("nfl_settings", MODE_PRIVATE);
-        bufferFrames = Math.max(512, Math.min(2048, prefs.getInt("buffer_frames", 512)));
+        bufferFrames = Math.max(16, Math.min(2048, prefs.getInt("buffer_frames", 512)));
         appliedBufferFrames = bufferFrames;
         buildUi();
         refreshDevices();
@@ -184,13 +184,13 @@ public class MainActivity extends Activity {
         bufferRow.addView(bufferValue);
         bufferCard.addView(bufferRow);
         bufferSeek = new SeekBar(this);
-        bufferSeek.setMax(48); // 512..2048 frames in 32-frame steps
-        bufferSeek.setProgress((bufferFrames - 512) / 32);
+        bufferSeek.setMax(127); // 16..2048 frames in 16-frame steps
+        bufferSeek.setProgress((bufferFrames - 16) / 16);
         bufferSeek.setProgressTintList(ColorStateList.valueOf(BLUE));
         bufferSeek.setThumbTintList(ColorStateList.valueOf(CYAN));
         bufferSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar seek, int progress, boolean fromUser) {
-                bufferFrames = 512 + progress * 32;
+                bufferFrames = 16 + progress * 16;
                 bufferValue.setText(bufferFrames + " frames");
                 if (fromUser && applyBufferButton != null) applyBufferButton.setText("APPLY BUFFER");
             }
@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams applyParams = params(-1, 46);
         applyParams.topMargin = dp(8);
         bufferCard.addView(applyBufferButton, applyParams);
-        TextView bufferHint = label("512 frames is the low-latency baseline. Higher values may improve stability but add delay. Applied after restart.", 11, MUTED, false);
+        TextView bufferHint = label("16–2048 frames. Start at 512; very small values may cause crackles or distortion. Applied after restart.", 11, MUTED, false);
         bufferHint.setPadding(0, dp(8), 0, 0);
         bufferCard.addView(bufferHint);
         root.addView(bufferCard);
